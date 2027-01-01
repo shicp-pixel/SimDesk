@@ -9,6 +9,8 @@ permissions:
 jobs:
   release:
     if: github.ref == 'refs/heads/main' && github.repository == 'shicp-pixel/SimDesk'
+    outputs:
+      version: ${{ steps.plan.outputs.version }}
     runs-on: windows-latest
     timeout-minutes: 30
     concurrency:
@@ -28,6 +30,7 @@ jobs:
           $v = (cargo metadata --no-deps --format-version 1 --locked | ConvertFrom-Json).packages[0].version
           if ($v -notmatch '^\d+\.\d+\.\d+(-beta\.\d+)?$') { throw "Invalid version $v" }
           "VERSION=$v" >> $env:GITHUB_ENV
+          "version=$v" >> $env:GITHUB_OUTPUT
           $published = gh api "repos/$env:GITHUB_REPOSITORY/releases?per_page=100" --paginate --jq '.[].tag_name'
           if ($LASTEXITCODE) { throw "Cannot read release history" }
           if ($published -contains "v$v") { "skip=yes" >> $env:GITHUB_OUTPUT }
@@ -74,3 +77,63 @@ jobs:
           $latest = gh api "$api/latest" --jq '.tag_name'
           if ($latest -ne $tag) { throw "Expected $tag but found $latest" }
           Write-Host "Latest release verified: $latest"
+  packages:
+    name: Publish verified Windows ZIP to GitHub Packages
+    needs: release
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: write
+    concurrency:
+      group: simdesk-windows-packages
+      cancel-in-progress: false
+    steps:
+      - name: Mirror Latest release and verify the registry copy
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.release.outputs.version }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="v$VERSION"
+          zip="SimDesk-$VERSION-win64.zip"
+          repo="$GITHUB_REPOSITORY"
+          registry="https://maven.pkg.github.com/$repo"
+          group=io.github.shicp-pixel
+          artifact=simdesk-win64
+          url="$registry/io/github/shicp-pixel/$artifact/$VERSION/$artifact-$VERSION.zip"
+          gh api "repos/$repo/releases/latest" > release.json
+          jq -e --arg tag "$tag" '.tag_name == $tag and .draft == false' release.json
+          gh release download "$tag" -R "$repo" -p "$zip" -p "$zip.sha256"
+          sha256sum --check "$zip.sha256"
+          digest=$(jq -r --arg zip "$zip" '.assets[] | select(.name == $zip) | .digest' release.json)
+          test "$digest" = "sha256:$(sha256sum "$zip" | cut -d' ' -f1)"
+          unzip -tq "$zip"
+          read_zip() {
+            curl -sSL --retry 2 --max-time 60 --user "$GITHUB_ACTOR:$GH_TOKEN" \
+              --output registry.zip --write-out '%{http_code}' "$url"
+          }
+          status=$(read_zip)
+          if [[ "$status" == 404 ]]; then
+            cat > settings.xml <<'XML'
+          <settings><servers><server>
+            <id>github</id>
+            <username>${env.GITHUB_ACTOR}</username>
+            <password>${env.GH_TOKEN}</password>
+          </server></servers></settings>
+          XML
+            mvn --batch-mode --no-transfer-progress --settings settings.xml \
+              org.apache.maven.plugins:maven-deploy-plugin:3.1.4:deploy-file \
+              -DrepositoryId=github -Durl="$registry" -Dfile="$zip" \
+              -DgroupId="$group" -DartifactId="$artifact" -Dversion="$VERSION" \
+              -Dpackaging=zip -DgeneratePom=true -Ddescription="SimDesk Windows x64 desktop application"
+            for delay in 2 5 10 20; do
+              sleep "$delay"
+              status=$(read_zip)
+              [[ "$status" == 200 ]] && break
+            done
+          fi
+          [[ "$status" == 200 ]] || { echo "Registry HTTP $status"; exit 1; }
+          cmp "$zip" registry.zip
+          echo "Verified $group:$artifact:$VERSION ($digest)" | tee -a "$GITHUB_STEP_SUMMARY"
