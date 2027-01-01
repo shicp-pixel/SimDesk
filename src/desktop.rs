@@ -1,4 +1,5 @@
 mod session;
+mod update;
 use raw_window_handle::*;
 use serde_json::{json, Value};
 use simdesk::*;
@@ -229,7 +230,7 @@ impl App {
  json!({"state":s.map(|x|x.state(h.max)).unwrap_or(if self.paused{"已暂停"}else{"查询中"}),"sample":s,"busy":self.busy.contains(&h.ip)})
  }).collect();
         send(
-            json!({"cfg":self.cfg,"rows":rows,"user":self.user,"paused":self.paused,"tray":self.tray,"next":now()+self.next.saturating_duration_since(Instant::now()).as_secs()+1}),
+            json!({"version":env!("CARGO_PKG_VERSION"),"cfg":self.cfg,"rows":rows,"user":self.user,"paused":self.paused,"tray":self.tray,"next":now()+self.next.saturating_duration_since(Instant::now()).as_secs()+1}),
         )
     }
     fn refresh(&mut self, ip: Option<Ipv4Addr>) {
@@ -416,7 +417,7 @@ unsafe fn run() -> Result<(), String> {
     let h = CreateWindowExW(
         0,
         class.as_ptr(),
-        w("SimDesk  ·  仿真工作站助手  ·  Beta 2").as_ptr(),
+        w("SimDesk  ·  仿真工作站助手  ·  Beta 3").as_ptr(),
         WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN,
         CW_USEDEFAULT,
         CW_USEDEFAULT,
@@ -430,7 +431,7 @@ unsafe fn run() -> Result<(), String> {
     if h.is_null() {
         return Err(err());
     }
-    let _ = fs::write(dir().join("startup.log"), "SimDesk beta 2\n");
+    let _ = fs::write(dir().join("startup.log"), "SimDesk beta 3\n");
     log_stage("window created");
     ShowWindow(h, SW_SHOW);
     let mut context = WebContext::new(Some(dir().join("WebView-b2")));
@@ -491,6 +492,8 @@ unsafe fn run() -> Result<(), String> {
     let mut ok = tray(h, NIM_ADD, "");
     FLAGS.set((ok && cfg.minimize, ok && cfg.hide));
     let (tx, res) = mpsc::channel();
+    let (update_tx, update_rx) = mpsc::channel::<Result<String, String>>();
+    let mut checking = false;
     let mut app = App {
         cfg,
         user,
@@ -523,8 +526,28 @@ unsafe fn run() -> Result<(), String> {
         }
         TranslateMessage(&msg);
         DispatchMessageW(&msg);
+        for result in update_rx.try_iter() {
+            checking = false;
+            send(json!({"update":result.unwrap_or_else(|e|format!("检查失败 · {e}"))}));
+        }
         for cmd in rx.try_iter() {
             match cmd["op"].as_str() {
+                Some("external") => {
+                    if let Err(e) = update::open(cmd["target"].as_str().unwrap_or("")) {
+                        send(json!({"msg":e}));
+                    }
+                    continue;
+                }
+                Some("checkUpdate") => {
+                    if !checking {
+                        checking = true;
+                        let tx = update_tx.clone();
+                        std::thread::spawn(move || {
+                            let _ = tx.send(update::run());
+                        });
+                    }
+                    continue;
+                }
                 Some("ready") => log_stage("frontend ready"),
                 Some("painted") => {
                     if !painted {

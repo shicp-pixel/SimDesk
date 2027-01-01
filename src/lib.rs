@@ -171,3 +171,52 @@ mod tests {
         }
     }
 }
+
+/// Compare published tags, including prereleases. Never treat a source commit as an installer.
+pub fn release_status(data: &[u8]) -> Result<String, String> {
+    use semver::Version;
+    let list: Vec<serde_json::Value> =
+        serde_json::from_slice(data).map_err(|_| "GitHub 返回的数据无法解析")?;
+    let current = Version::parse(env!("CARGO_PKG_VERSION")).unwrap();
+    let latest = list
+        .iter()
+        .filter(|v| v["draft"] == false)
+        .filter_map(|r| {
+            let tag = r["tag_name"].as_str()?;
+            let version = Version::parse(tag.strip_prefix('v').unwrap_or(tag)).ok()?;
+            let zip = r["assets"].as_array().is_some_and(|a| {
+                a.iter().any(|x| {
+                    x["name"]
+                        .as_str()
+                        .is_some_and(|s| s.to_ascii_lowercase().ends_with("win64.zip"))
+                })
+            });
+            Some((version, zip))
+        })
+        .max_by(|a, b| a.0.cmp_precedence(&b.0));
+    Ok(match latest {
+        None => "未找到可识别的发行版（含测试版）。可以查看仓库中的源码版本。".into(),
+        Some((v, zip)) if v.cmp_precedence(&current).is_gt() => format!(
+            "发现新版本 v{v}。{}",
+            if zip {
+                "请前往发行版下载 Windows 安装包。"
+            } else {
+                "请查看发行版，暂未检测到 win64.zip 附件。"
+            }
+        ),
+        Some((v, _)) if v.cmp_precedence(&current).is_eq() => format!("已是最新发行版 v{v}。"),
+        Some((v, _)) => format!("当前版本高于最新发行版 v{v}。"),
+    })
+}
+#[test]
+fn release_checks() {
+    assert!(release_status(b"[]").unwrap().contains("未找到"));
+    assert!(release_status(b"{}").is_err());
+    let v = serde_json::json!([{"draft":false,"tag_name":"v1.0.0-beta.10","assets":[{"name":"SimDesk-win64.zip"}]},{"draft":false,"tag_name":"1.0.0-beta.9"},{"draft":true,"tag_name":"v3.0.0"}]);
+    let result = release_status(v.to_string().as_bytes()).unwrap();
+    assert!(result.contains("beta.10") && result.contains("下载"));
+    let v = serde_json::json!([{"draft":false,"tag_name":env!("CARGO_PKG_VERSION")}]);
+    assert!(release_status(v.to_string().as_bytes())
+        .unwrap()
+        .contains("已是最新"));
+}

@@ -4,9 +4,10 @@ version = 4
 
 [[package]]
 name = "SimDesk"
-version = "1.0.0-beta.2"
+version = "1.0.0-beta.3"
 dependencies = [
  "raw-window-handle",
+ "semver",
  "serde",
  "serde_json",
  "windows-sys 0.59.0",

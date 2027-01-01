@@ -45,3 +45,9 @@ cargo build --locked --release
 更新前先右击系统托盘里的 SimDesk，选择“退出”。直接点窗口右上角的关闭按钮可能只是隐藏旧版。解压新包后启动，确认标题栏出现 Beta 2。保留原设置和凭据。
 
 此版将内嵌页面改为应用内固定地址，改用自动填充窗口的 WebView，关闭 GPU 加速并单独存放 WebView2 缓存。前端等待后端应答时会重发就绪信号。启动后约 6 秒仍未收到绘制信号会重试，约 15 秒仍未收到会弹出原生诊断提示。可在资源管理器打开 %LOCALAPPDATA%\SimDesk\startup.log 查看最近一次启动阶段。日志不记录账号、密码、IP 或会话内容。
+
+## Beta 3 · 关于与更新
+
+“关于”页面提供 [作者主页](https://github.com/shicp-pixel)、[项目仓库](https://github.com/shicp-pixel/SimDesk) 和 [发行版](https://github.com/shicp-pixel/SimDesk/releases) 入口。点击“检查更新”后，程序通过 Windows WinHTTP 匿名请求 GitHub API，比较前 100 条发行版中的最高语义版本（含预发布，忽略草稿），并尝试读取 main 分支的源码版本。建议使用 v1.0.0-beta.3 这样的标签格式。源码版本不代表已有可下载的程序。
+
+检查更新需要网络，只在手动点击时执行。不上传本地工作站列表、会话或凭据，不自动安装。仓库私有、GitHub 限流或网络异常时会提示检查失败，局域网查询仍可独立使用。升级前请从托盘退出旧版。

@@ -66,6 +66,8 @@ function theme(){document.body.classList.toggle('dark',cfg.theme==='dark'||cfg.t
 media.onchange=theme;
 window.receive=s=>{
  if(s.msg)return toast(s.msg);
+ if(s.update){checking=false;updateText=s.update;checkedAt=new Date().toLocaleString('zh-CN');if(page==='about')about();else toast(updateText);return}
+ currentVersion=s.version||currentVersion;
  const first=!cfg;const changed=!cfg||JSON.stringify(cfg)!==JSON.stringify(s.cfg)||user!==s.user||paused!==s.paused;
  ({cfg,rows,user,paused,next,tray}=s);theme();
  if(changed)render();else if(page==='home')draw();else if(page==='notice')notice();if(first)requestAnimationFrame(()=>send('painted'))
@@ -155,7 +157,26 @@ function change(){modal('工作站本地账号',field('用户名（不带计算�
 function settings(){
  $('main').innerHTML=header('外观与后台运行')+'<div class="panel">'+row('home','应用主题','浅色、深色或跟随系统','<select onchange="save({theme:this.value})">'+opt([['system','跟随系统'],['light','浅色'],['dark','深色']],cfg.theme)+'</select>')+row('refresh','自动刷新间隔','单位为秒，默认 10 秒','<input type="number" min="1" max="3600" value="'+cfg.seconds+'" onchange="save({seconds:+this.value})">')+'</div><div class="panel">'+row('pc','开机自动启动','当前用户登录后启动 SimDesk',sw('startup'))+row('down','最小化到托盘','点击托盘图标恢复窗口',sw('minimize'))+row('settings','关闭窗口时隐藏到托盘','右击托盘图标可彻底退出',sw('hide'))+'</div>'+(tray?'':'<div class="note">托盘不可用，关闭窗口将退出应用。</div>')
 }
-function about(){$('main').innerHTML=header('')+'<div class="panel empty" style="padding:65px;text-align:center"><div class="logo">'+I('pc')+'</div><h1>SimDesk</h1>仿真工作站助手<p>1.0.0 beta 2 · Windows x64 · Rust</p><p>会话时长从登录时间起算，包含中途断开的时间。<br>名额依据查询结果和自定义上限估算，实际连接以 Windows 为准。</p></div>'}
+let currentVersion='',updateText='手动检查 GitHub 发行版，包含测试版。',checking=false,checkedAt='';
+function checkUpdate(){
+ if(checking)return;
+ checking=true;updateText='正在连接 GitHub…';about();send('checkUpdate')
+}
+function about(){
+ const link=(id,url)=>`<button type="button" class="flat" style="color:var(--blue);white-space:normal;overflow-wrap:anywhere;text-align:left" onclick="send('external',{target:'${id}'})">${url} ↗</button>`;
+ $('main').innerHTML=header('')+`<div class="panel empty" style="padding:32px 16px;text-align:center">
+ <div class="logo">${I('pc')}</div><h1>SimDesk</h1>仿真工作站助手
+ <p>v${esc(currentVersion)} · Windows x64 · Rust</p>
+ <div class="flex" style="margin:10px 0 2px;flex-wrap:wrap;justify-content:center">
+ <button class="primary" onclick="checkUpdate()" ${checking?'disabled':''}>${I('refresh')}<span>${checking?'检查中…':'检查更新'}</span></button>
+ ${B('out','查看发行版',"send('external',{target:'releases'})")}</div>
+ <p role="status" style="max-width:560px;color:var(--fg)">${esc(updateText)}</p>
+ ${checkedAt&&!checking?'<small>上次检查　'+esc(checkedAt)+'</small>':''}
+ </div><div class="panel">
+ ${row('account','作者主页','shicp-pixel',link('profile','https://github.com/shicp-pixel'))}
+ ${row('pc','项目仓库','SimDesk · 源码与使用说明',link('repo','https://github.com/shicp-pixel/SimDesk'))}
+ </div><p>会话时长从登录时间起算，包含中途断开的时间。可用名额为估算值，实际连接以 Windows 为准。</p>`
+}
 function ready(){
  if(cfg)return;
  if(window.ipc||window.chrome?.webview)send('ready');

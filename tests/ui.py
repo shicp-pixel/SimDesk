@@ -35,7 +35,15 @@ with sync_playwright() as p:
  click('工作站管理')
  with page.expect_download() as dl: click('导出')
  assert json.loads(dl.value.path().read_text())==page.evaluate("sample.cfg.hosts")
- for t in ['空闲提醒','账号管理','系统设置','关于','工作站概览']:click(t)
+ for t in ['空闲提醒','账号管理','系统设置','关于']:click(t)
+ for label,target in [('https://github.com/shicp-pixel ↗','profile'),('https://github.com/shicp-pixel/SimDesk ↗','repo'),('查看发行版','releases')]:
+  click(label)
+  assert page.evaluate('msgs.at(-1).target')==target
+ click('检查更新')
+ assert page.evaluate("msgs.at(-1).op")=='checkUpdate'
+ page.evaluate("receive({update:'发现新版本 v1.0.0-beta.10'})")
+ assert 'beta.10' in page.locator('[role=status]').inner_text()
+ click('工作站概览')
  click('卡片');page.fill('#search','user1');assert page.locator('article').count()==2
  assert not errors,errors
  print('UI smoke tests passed')
