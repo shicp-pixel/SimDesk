@@ -1,0 +1,7 @@
+/target
+/dist
+*.exe
+*.dll
+settings.json
+SimDesk-stations.json
+__pycache__/

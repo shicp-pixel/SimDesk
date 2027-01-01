@@ -1,0 +1,154 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; form-action 'none'; base-uri 'none'">
+<title>SimDesk</title>
+<style>
+*{box-sizing:border-box}body{--bg:#f4f6fa;--rail:#eaf0f8;--paper:white;--fg:#182433;--muted:#657487;--line:#dfe5ec;--soft:#dcecff;--blue:#0067bd;--green:#087747;--red:#c33630;--gold:#996000;margin:0;color:var(--fg);background:var(--bg);font:14px "Segoe UI","Microsoft YaHei UI",sans-serif}
+body.dark{color-scheme:dark;--bg:#202326;--rail:#191d23;--paper:#2a2e35;--fg:#f0f4fa;--muted:#b2bfce;--line:#414955;--soft:#243f5b;--blue:#76bcff;--green:#69d79d;--red:#ff938a;--gold:#faca6b}
+aside{position:fixed;inset:0 auto 0 0;background:var(--rail);width:188px;padding:20px 10px;display:flex;flex-direction:column;gap:5px;overflow:auto}
+main{margin-left:188px;padding:26px 28px}
+h1,h2,h3,p{margin:0}h1{font-size:25px}h2{font-size:18px}h3{font-size:15px}p,small{font-size:12px;color:var(--muted);line-height:1.6}p{margin-top:5px}
+button,select,input{font:inherit;color:inherit;background:var(--paper);border:1px solid var(--line);padding:8px 12px;border-radius:6px;min-width:0}
+button,.flex,header,.row,.tools,footer,.group{display:flex;align-items:center;gap:10px}
+button{justify-content:center;cursor:pointer;white-space:nowrap;min-height:34px;gap:7px;font-size:13px}
+button:hover{background:var(--soft);border-color:var(--blue)}button:active{transform:scale(.98)}
+.primary{color:white;background:#0067be;border-color:#0067be}.primary:hover{background:#0056a0}
+i{font:17px 'Segoe Fluent Icons','Segoe MDL2 Assets',sans-serif}
+.flat,aside button{background:transparent;border:0;padding:8px}
+aside button{justify-content:flex-start;padding:12px 14px;gap:13px;font-size:14px;position:relative}
+aside small{padding:16px 14px 5px}.selected{background:var(--soft);color:var(--blue)}
+aside .selected:before{content:"";position:absolute;left:0;top:11px;bottom:11px;width:3px;background:var(--blue);border-radius:5px}
+.logo,.pc{background:linear-gradient(145deg,#23a4ee,#0058ba);color:white;border-radius:9px;padding:9px;display:grid;place-items:center;flex-shrink:0}.logo i,.pc i{font-size:21px}.pc{background:var(--soft);color:var(--blue)}.grow{flex:1;min-width:0}
+header,.tools,footer{flex-wrap:wrap;margin-bottom:19px}.tools{margin-top:22px;margin-bottom:14px}
+.stats,.grid{display:grid;grid-template-columns:repeat(5,1fr);gap:13px}.grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,325px),1fr));gap:15px}
+.panel,article,.stats button{border:1px solid var(--line);background:var(--paper);border-radius:10px;box-shadow:0 2px 4px #16315409;min-width:0}
+.stats button{padding:15px 18px;text-align:left;justify-content:space-between}.stats button:hover,.stats button.active{border-color:var(--blue)}
+.stats b{font:600 28px 'Segoe UI';display:block}.stats i{padding:11px;border-radius:10px;font-size:20px;background:color-mix(in srgb,currentColor 10%,transparent)}
+article{padding:17px 16px 12px;display:flex;flex-direction:column;gap:12px}
+.tag{font-size:12px;border-radius:6px;padding:5px 9px;background:color-mix(in srgb,currentColor 10%,transparent);white-space:nowrap;font-weight:600}
+.meter{flex:1;display:flex;gap:4px;height:5px;border-radius:5px;overflow:hidden;background:var(--line)}
+.meter b{background:currentColor;border-radius:4px}.sessions{flex:1;min-height:103px;border-block:1px solid var(--line)}
+.empty{display:grid;place-content:center;justify-items:center;color:var(--muted);gap:8px;font-size:13px;padding:12px;min-height:100px;overflow-wrap:anywhere}
+.empty i{font-size:25px}.truncate{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.group{padding:3px;border:1px solid var(--line);border-radius:7px;gap:2px;background:var(--paper)}.group button{min-height:28px;padding:5px 10px}
+table{border-collapse:collapse;font-size:13px;text-align:left;width:100%;white-space:nowrap}th,td{padding:14px 12px;border-bottom:1px solid var(--line)}th{font-weight:400;color:var(--muted);font-size:12px}tr:last-child td{border:0}
+.sessions table{font-size:12px;table-layout:fixed}.sessions th,.sessions td{padding:7px 1px;border:0;font-size:11.5px;text-overflow:ellipsis;overflow:hidden}.sessions :is(td,th):last-child{text-align:right;width:19%}.sessions :is(td,th):nth-child(2){width:30%}
+.panel{overflow:auto;margin:13px 0}.row{padding:19px;gap:15px;border-bottom:1px solid var(--line)}.row:last-child{border:0}.row>i{color:var(--blue);font-size:21px}
+footer{margin-top:20px;padding-top:14px;border-top:1px solid var(--line);font-size:12px;color:var(--muted)}
+.add{border:1px dashed var(--muted);background:transparent;min-height:240px;flex-direction:column;color:var(--muted);border-radius:10px}.add i{font-size:25px}
+input[type=checkbox]{appearance:none;width:42px;height:22px;border-radius:20px;background:var(--line);padding:3px;cursor:pointer}
+input[type=checkbox]:before{display:block;content:'';width:14px;height:14px;background:var(--muted);border-radius:50%}input:checked[type=checkbox]{background:#0067be}input:checked[type=checkbox]:before{transform:translateX(20px);background:white}
+dialog{background:var(--paper);color:var(--fg);border:1px solid var(--line);width:440px;max-width:94vw;padding:24px;border-radius:13px;box-shadow:0 16px 55px #0003;line-height:1.7}
+dialog::backdrop{background:#12203555;backdrop-filter:blur(3px)}dialog label{display:grid;gap:5px;margin:12px 0;font-size:13px;flex:1;min-width:0}dialog .flex:last-child{margin-top:18px;justify-content:flex-end}
+.note{padding:12px;background:var(--soft);color:var(--blue);margin:12px 0;border-radius:7px;line-height:1.7;font-size:13px;overflow-wrap:anywhere}
+#toast{position:fixed;right:22px;bottom:20px;background:var(--paper);max-width:400px;border-left:4px solid var(--blue);box-shadow:0 4px 24px #0002;border-radius:7px;padding:16px;overflow-wrap:anywhere}
+@media(min-width:1450px){.grid{grid-template-columns:repeat(3,1fr)}}
+@media(max-width:1100px){.stats i{display:none}.stats button{padding:11px}main{padding:18px}}
+@media(max-width:960px){aside{width:62px;padding:12px 6px}aside span,aside small{display:none}aside button{justify-content:center}main{margin-left:62px}.stats{gap:6px}.stats button{padding:8px}.stats small{font-size:11px}}
+@media(max-width:650px){.stats{grid-template-columns:repeat(3,1fr)}header,.tools{gap:6px}main{padding:10px}.row{flex-wrap:wrap}}
+</style>
+<aside id="nav"></aside><main id="main">正在启动 SimDesk…</main><dialog id="dlg"></dialog><div id="toast" hidden></div>
+<script>
+const $=id=>document.getElementById(id),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const glyph={pc:'e7f4',home:'e80f',manage:'e770',notice:'ea8f',account:'e77b',settings:'e713',about:'e946',refresh:'e72c',add:'e710',edit:'e70f',trash:'e74d',up:'e70e',down:'e70d',card:'e80a',list:'ea37',check:'e73e',clock:'e823',people:'e716',warn:'e7ba',out:'e898',in:'e8b5',key:'e8d7',connect:'e8a7'};
+const I=k=>'<i>&#x'+glyph[k]+';</i>',B=(k,t,a,c='',title=t)=>'<button type="button" class="'+c+'" title="'+esc(title)+'" onclick="'+esc(a)+'">'+I(k)+'<span>'+t+'</span></button>',G='<div class="grow"></div>';
+const names={home:'工作站概览',manage:'工作站管理',notice:'空闲提醒',account:'账号管理',settings:'系统设置',about:'关于'};
+let cfg,rows,user,paused,next,tray,page='home',filter='全部',q='',timer;
+const send=(op,p={})=>window.ipc.postMessage(JSON.stringify({op,...p})),save=p=>send('config',{cfg:{...cfg,...p}});
+function toast(msg){$('toast').textContent=msg;$('toast').hidden=false;clearTimeout(timer);timer=setTimeout(()=>$('toast').hidden=true,4200)}
+const media=matchMedia('(prefers-color-scheme:dark)');
+function theme(){document.body.classList.toggle('dark',cfg.theme==='dark'||cfg.theme==='system'&&media.matches)}
+media.onchange=theme;
+window.receive=s=>{
+ if(s.msg)return toast(s.msg);
+ const changed=!cfg||JSON.stringify(cfg)!==JSON.stringify(s.cfg)||user!==s.user||paused!==s.paused;
+ ({cfg,rows,user,paused,next,tray}=s);theme();
+ if(changed)render();else if(page==='home')draw();else if(page==='notice')notice()
+};
+function go(k){page=k;filter='全部';q='';render()}
+function render(){
+ $('nav').innerHTML='<div class="flex" style="padding:3px 6px 12px"><div class="logo">'+I('pc')+'</div><span><h2>SimDesk</h2><p>仿真工作站助手</p></span></div>'+Object.keys(names).map((k,i)=>(i===0?'<small>工作空间</small>':i===3?'<small>偏好设置</small>':'')+B(k,'<span>'+names[k]+'</span>',"go('"+k+"')",page===k?'selected':'',names[k])).join('')+G+B('account','<span class="truncate">'+esc(user||'配置账号')+'</span>',"go('account')",'',user||'配置账号');
+ ({home,manage,notice,account,settings,about})[page]()
+}
+const header=(t,actions='')=>'<header><div class="grow"><h1>'+names[page]+'</h1><p>'+t+'</p></div>'+actions+'</header>';
+const color=s=>({空闲:'green',可用:'gold',已满:'red',待确认:'gold',全部:'blue'})[s]||'muted';
+const style=s=>'style="color:var(--'+color(s)+')"',tag=s=>'<span class="tag" '+style(s)+'>● '+s+'</span>';
+const available=['空闲','可用','已满'];
+const opt=(arr,v)=>arr.map(([k,t])=>'<option value="'+k+'" '+(v===k?'selected':'')+'>'+t+'</option>').join('');
+function home(){
+ $('main').innerHTML=header('查看远程桌面登录状态',B('refresh','刷新',"send('refresh')")+B('add','添加工作站','edit()','primary'))+
+ (paused?'<div class="note">登录失败，自动查询已暂停。请核对账号后刷新。</div>':'')+
+ '<div class="stats" id="stats"></div><div class="tools"><input id="search" placeholder="搜索工作站、IP 或账号" value="'+esc(q)+'" oninput="q=this.value;draw()"><select id="filter" onchange="filter=this.value;draw()">'+opt(['全部',...available,'待确认','离线','查询异常','其他'].map(s=>[s,s==='全部'?'全部状态':s]),filter)+'</select>'+G+'<div class="group">'+['card','list'].map((k,i)=>B(k,['卡片','列表'][i],"save({layout:'"+k+"'})",'flat '+(cfg.layout===k?'selected':''))).join('')+'</div></div><div id="cards"></div><footer id="foot"></footer>';
+ draw()
+}
+const pad=n=>String(n).padStart(2,'0');
+function time(u){if(!u.start)return ['—','—'];let d=new Date(u.start),m=Math.max(0,Math.floor((Date.now()-u.start)/60000));return [pad(d.getMonth()+1)+'-'+pad(d.getDate())+' '+pad(d.getHours())+':'+pad(d.getMinutes()),Math.floor(m/60)+'小时'+pad(m%60)+'分']}
+function draw(){
+ const cats=['全部',...available,'其他'],match=(s,f)=>f==='全部'||s===f||f==='其他'&&!available.includes(s);
+ $('stats').innerHTML=cats.map((s,i)=>'<button class="'+(s===filter?'active':'')+'" onclick="filter=\''+s+'\';draw()"><div><small>'+['工作站总数','空闲','可用','已满','待确认 / 异常'][i]+'</small><b '+style(s)+'>'+rows.filter(r=>match(r.state,s)).length+'</b></div><span '+style(s)+'>'+I(['pc','check','clock','people','warn'][i])+'</span></button>').join('');
+ $('filter').value=filter;
+ const list=cfg.layout==='list';
+ let html=cfg.hosts.map((h,i)=>{
+ let {state:s,sample:x,busy}=rows[i],users=x?.users||[],online=users.filter(u=>u.state===0).length;
+ if(!match(s,filter)||![h.ip,h.name,...users.map(u=>u.name)].some(v=>v.toLowerCase().includes(q.toLowerCase())))return '';
+ let mine=users.some(u=>u.name.toLowerCase()===user.toLowerCase()),err=x?.error||'',count=(err||!x?'—':online)+' / '+h.max;
+ let title='<div class="grow truncate" title="'+esc(h.note)+'"><h3 class="truncate">'+esc(h.name)+'</h3><small>'+h.ip+(h.port===3389?'':':'+h.port)+'</small></div>';
+ let actions=B('notice','','watch('+i+')','flat '+(cfg.watch.includes(h.ip)?'selected':''),'订阅或取消空闲提醒')+B('refresh','', 'refresh('+i+')','flat',busy?'刷新中':'刷新此工作站')+B('edit','','edit('+i+')','flat','编辑工作站')+G+B('connect',mine?'重新连接':'远程连接','connect('+i+')',available.includes(s)&&s!=='已满'?'primary':'');
+ let data=users.map(u=>['<b '+(user.toLowerCase()===u.name.toLowerCase()?style('全部'):'')+'>'+esc(u.name)+'</b>',...time(u),'<span '+style(u.state===0?'空闲':'')+'>'+(u.state===0?'在线':u.state===4?'已断开':'其他')+'</span>']);
+ let msg=esc(err||(!x?s:'暂无登录用户'));
+ if(list)return '<tr><td>'+title+'</td><td>'+tag(s)+'</td><td>'+count+'</td>'+(users.length?[0,1,2,3].map(j=>'<td>'+data.map(a=>a[j]).join('<br>')+'</td>').join(''):'<td colspan="4" style="white-space:normal">'+msg+'</td>')+'<td><div class="flex">'+actions+'</div></td></tr>';
+ return '<article><div class="flex"><div class="pc">'+I('pc')+'</div>'+title+tag(s)+'</div><div class="flex"><div class="meter" '+style(s)+'><b style="width:'+Math.min(100,online/h.max*100)+'%"></b></div><small>'+count+' 在线</small></div><div class="sessions">'+(data.length?table(['登录账号','登录时间','登录时长','状态'],data.map(a=>'<tr>'+a.map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('')):'<div class="empty">'+I(err?'warn':'check')+msg+'</div>')+'</div><div class="flex">'+actions+'</div></article>'
+ }).join('');
+ $('cards').innerHTML=(!html&&cfg.hosts.length?'<div class="panel empty">没有匹配的工作站</div>':list&&html?'<div class="panel">'+table(['工作站','状态','在线 / 上限','登录账号','登录时间','登录时长','状态','操作'],html)+'</div>':'<div class="grid">'+html+B('add','<b>添加工作站</b><small>配置新的远程桌面连接</small>','edit()','add','新增')+'</div>');
+ let t=Math.max(0,...rows.map(r=>r.sample?.at||0));
+ $('foot').innerHTML=(paused?'已暂停':'自动刷新 · '+cfg.seconds+' 秒')+'　最近查询 '+(t?new Date(t*1000).toLocaleTimeString('zh-CN',{hour12:false}):'—')+G+'<span id="count"></span>';tick()
+}
+function table(cols,html){return '<table><thead><tr>'+cols.map(t=>'<th>'+t+'</th>').join('')+'</tr></thead><tbody>'+html+'</tbody></table>'}
+function tick(){if($('count'))$('count').textContent=paused?'':Math.max(0,Math.ceil(next-Date.now()/1000))+' 秒后刷新'}
+setInterval(tick,1000);
+function modal(title,body,ok,fn){
+ $('dlg').innerHTML='<form id="form"><h2>'+title+'</h2>'+body+'<p id="err" style="color:var(--red)"></p><div class="flex"><button type="button" onclick="$(\'dlg\').close()">取消</button><button class="primary">'+ok+'</button></div></form>';
+ $('form').onsubmit=e=>{e.preventDefault();try{fn();$('dlg').close()}catch(e){$('err').textContent=e.message}};
+ $('dlg').onclose=()=>$('dlg').innerHTML='';$('dlg').showModal()
+}
+function field(label,id,v='',type='text',attr='required'){return '<label>'+label+'<input autocomplete="off" '+attr+' type="'+type+'" id="'+id+'" value="'+esc(v)+'"></label>'}
+function refresh(i){send('refresh',{ip:cfg.hosts[i].ip})}
+function connect(i){
+ let h=cfg.hosts[i],r=rows[i],s=r.state;
+ let run=confirmed=>send('connect',{ip:h.ip,confirmed});
+ if(['空闲','可用'].includes(s)&&user)return run(false);
+ modal(s==='已满'?'工作站已满':'确认远程连接','<p>'+esc(h.name)+'　'+h.ip+':'+h.port+'</p><div class="note">'+(s==='已满'?'继续可能使其他成员断开，请先确认。':s==='待确认'?'存在断开或过渡中的会话，后台仿真可能仍在运行。':esc(r.sample?.error||s))+'</div><p>'+(user?'使用工作站账号 '+esc(user):'未保存凭据，将由 Windows 处理登录。')+'</p>','继续连接',()=>run(true))
+}
+function edit(i){
+ let h=cfg.hosts[i]||{max:2,port:3389};
+ modal(i==null?'添加工作站':'编辑工作站',field('工作站名称','nm',h.name)+field('内网 IPv4 地址','ip',h.ip)+'<div class="flex">'+field('远程桌面端口','port',h.port,'number','required min="1" max="65535"')+field('最大登录人数','max',h.max,'number','required min="1" max="65535"')+'</div>'+field('备注（选填）','note',h.note,'text','maxlength="160"')+'<p>仅添加可信工作站。保存后会使用当前账号发起查询。人数上限只影响本应用的判断。</p>','保存',()=>{
+ let hosts=cfg.hosts.slice(),ip=$('ip').value.trim();
+ if(hosts.some((m,j)=>j!==i&&m.ip===ip))throw Error('同一 IP 已存在');
+ hosts[i??hosts.length]={ip,name:$('nm').value.trim(),port:+$('port').value,max:+$('max').value,note:$('note').value};filter='全部';q='';save({hosts})
+ })
+}
+function manage(){
+ $('main').innerHTML=header('顺序与工作站概览一致',B('in','导入',"$('file').click()")+B('out','导出','download()')+B('add','添加工作站','edit()','primary'))+'<input id="file" type="file" accept=".json" hidden onchange="readFile(this)"><div class="panel">'+table(['排序','工作站名称','IP 地址','端口','最大登录人数','备注','操作'],cfg.hosts.map((h,i)=>'<tr><td><div class="flex">'+(i+1)+B('up','','move('+i+',-1)','flat','上移')+B('down','','move('+i+',1)','flat','下移')+'</div></td><td>'+esc(h.name)+'</td><td>'+h.ip+'</td><td>'+h.port+'</td><td>'+h.max+'</td><td>'+esc(h.note)+'</td><td><div class="flex">'+B('edit','','edit('+i+')','flat','编辑')+B('trash','','removeHost('+i+')','flat','删除')+'</div></td></tr>').join(''))+'</div><p>导出仅包含工作站信息，不含账号、密码、订阅或会话数据。</p>'
+}
+function move(i,d){let hosts=cfg.hosts.slice(),j=i+d;if(hosts[j]){[hosts[i],hosts[j]]=[hosts[j],hosts[i]];save({hosts})}}
+function removeHost(i){modal('删除工作站','仅从本机清单移除 '+esc(cfg.hosts[i].name)+'，不会结束远程会话。','删除',()=>save({hosts:cfg.hosts.filter((_,j)=>j!==i)}))}
+function download(){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(cfg.hosts,null,2)],{type:'application/json'}));a.download='SimDesk-stations.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000)}
+async function readFile(el){try{let f=el.files[0];if(!f)return;if(f.size>1048576)throw Error();
+ let hosts=JSON.parse(await f.text());if(!Array.isArray(hosts))throw Error();
+ modal('确认替换当前清单','<div class="note">请确认全部 IP 可信。导入后将自动使用当前凭据查询。</div>'+hosts.map(h=>esc(h.name)+'　'+esc(h.ip)+':'+esc(h.port??3389)).join('<br>'),'导入 '+hosts.length+' 台',()=>save({hosts,watch:[]}))}catch{toast('请检查 JSON 文件')}finally{el.value=''}}
+function row(i,t,d,c){return '<div class="row">'+I(i)+'<div class="grow"><h3>'+t+'</h3><p>'+d+'</p></div>'+c+'</div>'}
+function sw(k,v=cfg[k],fn='save({'+k+':this.checked})'){return '<input type="checkbox" '+(v?'checked':'')+' onchange="'+fn+'">'}
+function watch(i){let ip=cfg.hosts[i].ip;save({watch:cfg.watch.includes(ip)?cfg.watch.filter(v=>v!==ip):cfg.watch.concat(ip)})}
+function notice(){
+ $('main').innerHTML=header('已满变为可用或空闲时发送 Windows 托盘通知')+'<div class="panel">'+row('notice','任意工作站提醒','有名额释放时提醒',sw('all'))+row('clock','提醒方式','单次提醒触发后自动取消对应订阅','<select onchange="save({once:this.value===\'once\'})">'+opt([['once','单次提醒'],['always','持续提醒']],cfg.once?'once':'always')+'</select>')+'</div><h2>指定工作站</h2><div class="panel">'+cfg.hosts.map((h,i)=>row('pc',esc(h.name),h.ip+' · '+rows[i].state,sw('',cfg.watch.includes(h.ip),'watch('+i+')'))).join('')+'</div>'
+}
+function account(){
+ $('main').innerHTML=header('个人工作站凭据')+'<div class="panel">'+row('account',esc(user||'尚未配置'),user?'所有工作站使用此本地账号':'未配置时使用当前 Windows 身份查询',B('edit','设置账号','change()','primary'))+row('key','Windows 凭据管理器','清除应用凭据及当前清单中由 SimDesk 写入的远程桌面凭据',B('trash','清除','clearUser()'))+'</div><div class="note">连接时会为对应 IP 保存 TERMSRV 凭据。仅在个人办公电脑上使用。已有的其他应用凭据不会被覆盖。Windows 安全策略可能要求再次输入密码。</div>'
+}
+function clearUser(){modal('清除个人凭据','清除后将改用当前 Windows 身份查询。','清除',()=>send('clear'))}
+function change(){modal('工作站本地账号',field('用户名（不带计算机名前缀）','usr',user)+field('密码','pw','','password')+'<p>用于所有已添加的可信工作站。凭据由当前 Windows 用户保存。请确认密码正确，避免多次登录失败。</p>','保存',()=>{send('account',{user:$('usr').value.trim(),pw:$('pw').value});$('pw').value=''})}
+function settings(){
+ $('main').innerHTML=header('外观与后台运行')+'<div class="panel">'+row('home','应用主题','浅色、深色或跟随系统','<select onchange="save({theme:this.value})">'+opt([['system','跟随系统'],['light','浅色'],['dark','深色']],cfg.theme)+'</select>')+row('refresh','自动刷新间隔','单位为秒，默认 10 秒','<input type="number" min="1" max="3600" value="'+cfg.seconds+'" onchange="save({seconds:+this.value})">')+'</div><div class="panel">'+row('pc','开机自动启动','当前用户登录后启动 SimDesk',sw('startup'))+row('down','最小化到托盘','点击托盘图标恢复窗口',sw('minimize'))+row('settings','关闭窗口时隐藏到托盘','右击托盘图标可彻底退出',sw('hide'))+'</div>'+(tray?'':'<div class="note">托盘不可用，关闭窗口将退出应用。</div>')
+}
+function about(){$('main').innerHTML=header('')+'<div class="panel empty" style="padding:65px;text-align:center"><div class="logo">'+I('pc')+'</div><h1>SimDesk</h1>仿真工作站助手<p>1.0.0 beta 1 · Windows x64 · Rust</p><p>会话时长从登录时间起算，包含中途断开的时间。<br>名额依据查询结果和自定义上限估算，实际连接以 Windows 为准。</p></div>'}
+send('ready')
+</script></html>

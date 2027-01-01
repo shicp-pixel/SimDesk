@@ -1,2 +1,41 @@
-# SimDesk
+# SimDesk · 仿真工作站助手
+
 基于 Rust 的 Windows 仿真工作站助手，支持局域网多台工作站登录状态监控、会话时长查看、空闲提醒和一键远程桌面连接。
+
+界面使用内嵌 HTML/CSS/JS 和 WebView2，Rust 负责 WTS 查询、状态判断、凭据、配置、托盘及启动远程桌面。无中心服务器，不需要在工作站安装 SimDesk 服务。
+
+## 首次使用
+
+1. 在运行 Windows 10/11 x64 的办公电脑上，将 SimDesk.exe 放在固定的本地目录，双击启动。需要 Microsoft Edge WebView2 Runtime。无需以管理员身份运行客户端。
+2. 打开“账号管理”，输入自己在工作站上的本地用户名和密码。只填用户名，不带计算机名前缀。如果不保存，查询会使用办公电脑的当前身份。
+3. 在“工作站管理”先添加一台可信工作站。支持私有 IPv4 地址、名称、端口（默认 3389）、最大登录人数（默认 2）、备注及排序。核对账号和状态后再添加其余机器。不要导入未经核对的地址。
+4. 主界面可搜索账号、名称、IP，按状态筛选，切换卡片或列表。默认每 10 秒刷新，支持单台及全部刷新。配置导出为 JSON，导入会替换清单，订阅需重新核对。导出的 IP 和备注可能属于内部信息，请仅在团队内分享。
+5. 点击“远程连接”启动 Windows mstsc。已满或状态不确定时会二次确认。应用不执行踢人、断开或注销。如果 Windows 提示中断其他用户，请取消并先与对方确认。
+6. 点击铃铛订阅指定工作站，或在“空闲提醒”中订阅任意工作站。支持单次和持续，只有已满变为可用或空闲时才提醒。系统通知设置可能影响托盘通知显示。右击托盘图标可彻底退出。
+
+## 如何理解状态
+
+- 空闲、可用、已满依据 Windows 返回的活动会话及本机配置估算。统计包含已登录的控制台用户。自定义上限不会改变 Windows 配置、策略或授权。登录时长包含断开时间。
+- 未达到上限但存在断开或其他过渡状态时显示“待确认”。后台仿真可能仍在运行。无空闲提醒也不能推断计算资源是否充足。
+- 查询失败不会显示为空闲。明确网络或主机不可达时显示离线。超时、拒绝访问、信息不完整等显示查询异常。单台查询超时约 8 秒，最多 6 台并行。遇到明确的密码错误或锁定错误会暂停，核实账号后手动刷新。
+- WTS 查询使用 Windows 自带的远程桌面服务和 RPC，和远程桌面登录使用不同的访问条件。远程桌面可连接不保证可以读取其他会话。错误 5 需检查会话查询权限和本地账号远程限制，1722 需检查 RPC 与网络策略。请由 IT 按最小权限配置，不要关闭防火墙或 UAC。
+- Microsoft 参考文档 [WTSEnumerateSessionsW](https://learn.microsoft.com/windows/win32/api/wtsapi32/nf-wtsapi32-wtsenumeratesessionsw) · [WTSQuerySessionInformationW](https://learn.microsoft.com/windows/win32/api/wtsapi32/nf-wtsapi32-wtsquerysessioninformationw)
+
+## 本机数据
+
+设置位于 %LOCALAPPDATA%\SimDesk\settings.json。WebView2 配置也在该目录。GNU 便携版首次启动会解包版本化主程序及 WebView2Loader.dll 至同一用户目录。MSVC 构建静态链接加载器。开机启动为当前用户的 Run 项，初始关闭。移动文件后请重新开关一次。
+
+个人凭据保存于当前 Windows 用户的凭据管理器 SimDesk/Workstation。启动连接时会创建对应 IP 的 TERMSRV 凭据，遇到已有其他凭据不会覆盖。更换账号、清除账号或删除对应工作站时清理本应用创建的对应凭据。Windows 策略可能要求再次输入密码。卸载前先关闭开机启动并清除账号，退出托盘后再删除程序和本机数据目录。
+
+## 构建与验证
+
+Windows x64 建议使用 Rust stable（最低 1.88）、Visual Studio C++ 工具和 Windows SDK，在 Developer PowerShell 中执行
+
+~~~powershell
+cargo test --locked --lib
+cargo build --locked --release
+~~~
+
+产物位于 target/release/SimDesk.exe。另支持 Linux 下安装 MinGW-w64 和 Rust x86_64-pc-windows-gnu target 后运行 bash package.sh，生成 dist/SimDesk.exe。界面测试使用 Python Playwright 和 Chromium，运行 python tests/ui.py。可通过环境变量 CHROMIUM 指定浏览器路径。
+
+当前为未签名试用版。发布给全员前，分别在专业工作站版和 Server 上验证无用户、单用户、满员、断开、重连、权限不足、休眠恢复和通知。建议与目标机任务管理器“用户”页交叉核对。仅使用测试账号及空闲机器，避免影响已有仿真。
