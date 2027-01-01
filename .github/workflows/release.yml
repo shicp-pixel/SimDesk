@@ -1,0 +1,76 @@
+name: SimDesk Windows releases
+on:
+  push:
+    branches: [main]
+    paths: ['Cargo.toml', '.github/workflows/release.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main' && github.repository == 'shicp-pixel/SimDesk'
+    runs-on: windows-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - ref: '74ae086deb56a4f20be142f000e5cdefdc2e2a4c'
+            notes: '历史补发。首个测试版，部分环境有启动白屏问题，建议使用新版。'
+          - ref: '9984133ef98012d3cd434595b537642222a299fd'
+            notes: '历史补发。改进 WebView2 加载，增加启动诊断。'
+          - ref: 'a1ecb0d49b444a93f6f052823128d417e5fea152'
+            notes: '历史补发。增加 GitHub 主页及手动检查更新。'
+          - ref: '3ea8d005f427cf3c4b05052831e0c4094ed38d3f'
+            notes: '历史补发。紧凑卡片、拖动排序和更新检查诊断。'
+          - ref: ${{ github.sha }}
+            notes: 'Windows x64 自动构建。更新前请右击系统托盘中的 SimDesk 并退出。'
+    concurrency:
+      group: simdesk-${{ matrix.ref }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.ref }}
+          persist-credentials: false
+      - name: Check version and existing release
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          $v = (cargo metadata --no-deps --format-version 1 --locked | ConvertFrom-Json).packages[0].version
+          if ($v -notmatch '^\d+\.\d+\.\d+(-beta\.\d+)?$') { throw "Invalid version $v" }
+          "VERSION=$v" >> $env:GITHUB_ENV
+          $published = gh api "repos/$env:GITHUB_REPOSITORY/releases?per_page=100" --paginate --jq '.[].tag_name'
+          if ($LASTEXITCODE) { throw "Cannot read release history" }
+          if ($published -contains "v$v") { "skip=yes" >> $env:GITHUB_OUTPUT }
+      - name: Test and build Windows x64
+        if: steps.plan.outputs.skip != 'yes'
+        shell: pwsh
+        run: |
+          cargo test --locked --lib
+          if ($LASTEXITCODE) { throw "Tests failed" }
+          cargo build --locked --release --target x86_64-pc-windows-msvc
+          if ($LASTEXITCODE) { throw "Build failed" }
+          Copy-Item target/x86_64-pc-windows-msvc/release/SimDesk.exe .
+          $zip = "SimDesk-$env:VERSION-win64.zip"
+          "$((Get-FileHash SimDesk.exe).Hash.ToLower())  SimDesk.exe" | Set-Content SHA256.txt -Encoding ascii
+          Compress-Archive -Path SimDesk.exe,README.md,SHA256.txt -DestinationPath $zip
+          "$((Get-FileHash $zip).Hash.ToLower())  $zip" | Set-Content "$zip.sha256" -Encoding ascii
+      - name: Publish versioned archive and checksum
+        if: steps.plan.outputs.skip != 'yes'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NOTES: ${{ matrix.notes }}
+          TARGET_SHA: ${{ matrix.ref }}
+        shell: pwsh
+        run: |
+          $v = $env:VERSION
+          $zip = "SimDesk-$v-win64.zip"
+          $flags = @()
+          if ($v -match '-beta') { $flags += '--prerelease' }
+          $notes = $env:NOTES
+          if ($v -eq '1.0.0-beta.5') { $notes = "默认仅按在线人数判断空闲，支持逐台计入断开会话。$notes" }
+          gh release create "v$v" $zip "$zip.sha256" --target $env:TARGET_SHA --title "SimDesk v$v" --notes $notes @flags
+          if ($LASTEXITCODE) { throw "Release failed" }

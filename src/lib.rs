@@ -9,6 +9,8 @@ pub struct Station {
     #[serde(default = "limit")]
     pub max: u16,
     #[serde(default)]
+    pub count_disconnected: bool,
+    #[serde(default)]
     pub note: String,
 }
 fn limit() -> u16 {
@@ -31,20 +33,25 @@ pub struct Sample {
     pub at: u64,
 }
 impl Sample {
-    pub fn state(&self, max: u16) -> &'static str {
+    pub fn state(&self, host: &Station) -> &'static str {
         if self.offline {
             return "离线";
         }
         if !self.error.is_empty() || self.at == 0 {
             return "查询异常";
         }
-        if self.users.iter().filter(|u| u.state == 0).count() >= max as usize {
+        let occupied = self
+            .users
+            .iter()
+            .filter(|u| u.state == 0 || (host.count_disconnected && u.state == 4))
+            .count();
+        if occupied >= host.max as usize {
             return "已满";
         }
-        if self.users.iter().any(|u| u.state != 0) {
+        if self.users.iter().any(|u| !matches!(u.state, 0 | 4)) {
             return "待确认";
         }
-        if self.users.is_empty() {
+        if occupied == 0 {
             "空闲"
         } else {
             "可用"
@@ -140,21 +147,42 @@ mod tests {
     }
     #[test]
     fn states() {
+        let mut c = example();
+        let mut h = c.hosts[0].clone();
+        assert!(!h.count_disconnected);
+        h.max = 3;
         let mut s = Sample::default();
-        assert_eq!(s.state(2), "查询异常");
+        assert_eq!(s.state(&h), "查询异常");
         s.at = 1;
-        assert_eq!(s.state(2), "空闲");
-        s.users.push(User {
-            name: "u".into(),
-            start: 0,
-            state: 0,
-        });
-        assert_eq!(s.state(1), "已满");
-        assert_eq!(s.state(2), "可用");
-        s.users[0].state = 4;
-        assert_eq!(s.state(2), "待确认");
+        assert_eq!(s.state(&h), "空闲");
+        s.users = vec![
+            User {
+                name: "test".into(),
+                state: 4,
+                start: 0
+            };
+            4
+        ];
+        assert_eq!(s.state(&h), "空闲");
+        c.all = true;
+        assert!(c.notify(&h, "已满", s.state(&h)));
+        for n in 0..3 {
+            s.users[n].state = 0;
+            assert_eq!(s.state(&h), if n == 2 { "已满" } else { "可用" });
+        }
+        for u in &mut s.users {
+            u.state = 4
+        }
+        h.count_disconnected = true;
+        assert_eq!(s.state(&h), "已满");
+        s.users.truncate(1);
+        assert_eq!(s.state(&h), "可用");
+        s.users[0].state = 2;
+        assert_eq!(s.state(&h), "待确认");
         s.error = "denied".into();
-        assert_eq!(s.state(2), "查询异常")
+        assert_eq!(s.state(&h), "查询异常");
+        s.offline = true;
+        assert_eq!(s.state(&h), "离线");
     }
     #[test]
     fn alerts() {

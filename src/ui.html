@@ -191,15 +191,16 @@ function draw(){
  let html=cfg.hosts.map((h,i)=>{
  let {state:s,sample:x,busy}=rows[i],users=x?.users||[],online=users.filter(u=>u.state===0).length;
  if(!match(s,filter)||![h.ip,h.name,...users.map(u=>u.name)].some(v=>v.toLowerCase().includes(q.toLowerCase())))return '';
- let mine=users.some(u=>u.name.toLowerCase()===user.toLowerCase()),err=x?.error||'',count=(err||!x?'—':online)+' / '+h.max;
+ let mine=users.some(u=>u.name.toLowerCase()===user.toLowerCase()),err=x?.error||'',disconnected=users.filter(u=>u.state===4).length,occupied=online+(h.count_disconnected?disconnected:0);
+ let count=(err||!x?'—':occupied)+' / '+h.max+(h.count_disconnected?' 占用':' 在线')+(disconnected?' · '+(h.count_disconnected?online+' 在线 · ':'')+disconnected+' 已断开':'');
  let title='<div class="grow truncate" title="'+esc(h.note)+'"><h3 class="truncate">'+esc(h.name)+'</h3><small>'+h.ip+(h.port===3389?'':':'+h.port)+'</small></div>';
  let actions=B('notice','','watch('+i+')','flat '+(cfg.watch.includes(h.ip)?'selected':''),'订阅或取消空闲提醒')+B('refresh','', 'refresh('+i+')','flat',busy?'刷新中':'刷新此工作站')+B('edit','','edit('+i+')','flat','编辑工作站')+G+B('connect',mine?'重新连接':'远程连接','connect('+i+')',available.includes(s)&&s!=='已满'?'primary':'');
  let data=users.map(u=>['<b '+(user.toLowerCase()===u.name.toLowerCase()?style('全部'):'')+'>'+esc(u.name)+'</b>',...time(u),'<span '+style(u.state===0?'空闲':'')+'>'+(u.state===0?'在线':u.state===4?'已断开':'其他')+'</span>']);
  let msg=esc(err.replace(/\(os error (\d+)\)\s*\(\1\)/g,'($1)')||(!x?s:'暂无登录用户'));
  if(list)return '<tr><td>'+title+'</td><td>'+tag(s)+'</td><td>'+count+'</td>'+(users.length?[0,1,2,3].map(j=>'<td>'+data.map(a=>a[j]).join('<br>')+'</td>').join(''):'<td colspan="4" style="white-space:normal">'+msg+'</td>')+'<td><div class="flex">'+actions+'</div></td></tr>';
- return '<article data-index="'+i+'"><div class="flex dragbar" title="按住标题拖动排序，Esc 取消"><div class="pc">'+I('pc')+'</div>'+title+tag(s)+'</div><div class="flex"><div class="meter" '+style(s)+'><b style="width:'+Math.min(100,online/h.max*100)+'%"></b></div><small>'+count+' 在线</small></div><div class="sessions">'+(data.length?table(['登录账号','登录时间','登录时长','状态'],data.map((a,j)=>'<tr title="'+esc(users[j].name)+'">'+a.map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('')):'<div class="empty">'+I(err?'warn':'check')+msg+'</div>')+'</div><div class="flex">'+actions+'</div></article>'
+ return '<article data-index="'+i+'"><div class="flex dragbar" title="按住标题拖动排序，Esc 取消"><div class="pc">'+I('pc')+'</div>'+title+tag(s)+'</div><div class="flex"><div class="meter" '+style(s)+'><b style="width:'+Math.min(100,occupied/h.max*100)+'%"></b></div><small>'+count+'</small></div><div class="sessions">'+(data.length?table(['登录账号','登录时间','登录时长','状态'],data.map((a,j)=>'<tr title="'+esc(users[j].name)+'">'+a.map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('')):'<div class="empty">'+I(err?'warn':'check')+msg+'</div>')+'</div><div class="flex">'+actions+'</div></article>'
  }).join('');
- $('cards').innerHTML=(!html&&cfg.hosts.length?'<div class="panel empty">没有匹配的工作站</div>':list&&html?'<div class="panel">'+table(['工作站','状态','在线 / 上限','登录账号','登录时间','登录时长','状态','操作'],html)+'</div>':'<div class="grid">'+html+B('add','<b>添加工作站</b><small>配置新的远程桌面连接</small>','edit()','add','新增')+'</div>');
+ $('cards').innerHTML=(!html&&cfg.hosts.length?'<div class="panel empty">没有匹配的工作站</div>':list&&html?'<div class="panel">'+table(['工作站','状态','会话 / 上限','登录账号','登录时间','登录时长','状态','操作'],html)+'</div>':'<div class="grid">'+html+B('add','<b>添加工作站</b><small>配置新的远程桌面连接</small>','edit()','add','新增')+'</div>');
  let t=Math.max(0,...rows.map(r=>r.sample?.at||0));
  $('foot').innerHTML=(paused?'已暂停':'自动刷新 · '+cfg.seconds+' 秒')+'　最近查询 '+(t?new Date(t*1000).toLocaleTimeString('zh-CN',{hour12:false}):'—')+G+'<span id="count"></span>';tick()
 }
@@ -217,14 +218,14 @@ function connect(i){
  let h=cfg.hosts[i],r=rows[i],s=r.state;
  let run=confirmed=>send('connect',{ip:h.ip,confirmed});
  if(['空闲','可用'].includes(s)&&user)return run(false);
- modal(s==='已满'?'工作站已满':'确认远程连接','<p>'+esc(h.name)+'　'+h.ip+':'+h.port+'</p><div class="note">'+(s==='已满'?'继续可能使其他成员断开，请先确认。':s==='待确认'?'存在断开或过渡中的会话，后台仿真可能仍在运行。':esc(r.sample?.error||s))+'</div><p>'+(user?'使用工作站账号 '+esc(user):'未保存凭据，将由 Windows 处理登录。')+'</p>','继续连接',()=>run(true))
+ modal(s==='已满'?'工作站已满':'确认远程连接','<p>'+esc(h.name)+'　'+h.ip+':'+h.port+'</p><div class="note">'+(s==='已满'?'继续可能使其他成员断开，请先确认。':s==='待确认'?'存在状态尚未确定的会话，后台仿真可能仍在运行。':esc(r.sample?.error||s))+'</div><p>'+(user?'使用工作站账号 '+esc(user):'未保存凭据，将由 Windows 处理登录。')+'</p>','继续连接',()=>run(true))
 }
 function edit(i){
  let h=cfg.hosts[i]||{max:2,port:3389};
- modal(i==null?'添加工作站':'编辑工作站',field('工作站名称','nm',h.name)+field('内网 IPv4 地址','ip',h.ip)+'<div class="flex">'+field('远程桌面端口','port',h.port,'number','required min="1" max="65535"')+field('最大登录人数','max',h.max,'number','required min="1" max="65535"')+'</div>'+field('备注（选填）','note',h.note,'text','maxlength="160"')+'<p>仅添加可信工作站。保存后会使用当前账号发起查询。人数上限只影响本应用的判断。</p>','保存',()=>{
+ modal(i==null?'添加工作站':'编辑工作站',field('工作站名称','nm',h.name)+field('内网 IPv4 地址','ip',h.ip)+'<div class="flex">'+field('远程桌面端口','port',h.port,'number','required min="1" max="65535"')+field('最大登录人数','max',h.max,'number','required min="1" max="65535"')+'</div>'+'<label style="display:flex;align-items:center"><input type="checkbox" id="includeDisc" '+(h.count_disconnected?'checked':'')+'>已断开会话计入占用名额</label><p>默认只统计在线会话。已断开的会话可能仍在运行仿真。</p>'+field('备注（选填）','note',h.note,'text','maxlength="160"')+'<p>仅添加可信工作站。保存后会使用当前账号发起查询。人数上限只影响本应用的判断。</p>','保存',()=>{
  let hosts=cfg.hosts.slice(),ip=$('ip').value.trim();
  if(hosts.some((m,j)=>j!==i&&m.ip===ip))throw Error('同一 IP 已存在');
- hosts[i??hosts.length]={ip,name:$('nm').value.trim(),port:+$('port').value,max:+$('max').value,note:$('note').value};filter='全部';q='';save({hosts})
+ hosts[i??hosts.length]={ip,name:$('nm').value.trim(),port:+$('port').value,max:+$('max').value,count_disconnected:$('includeDisc').checked,note:$('note').value};filter='全部';q='';save({hosts})
  })
 }
 function manage(){

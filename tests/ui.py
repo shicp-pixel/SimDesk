@@ -56,8 +56,12 @@ with sync_playwright() as p:
  assert page.evaluate('msgs.at(-1).confirmed')
  page.locator('article').first.locator('[title="编辑工作站"]').click()
  assert page.locator('#max').input_value()=='2'
+ assert not page.is_checked('#includeDisc')
+ page.check('#includeDisc')
  page.fill('#max','4');click('保存')
  assert page.evaluate('sample.cfg.hosts[0].max')==4
+ assert page.evaluate('sample.cfg.hosts[0].count_disconnected')
+ assert '1 已断开' in page.locator('article').nth(3).inner_text() or '2 已断开' in page.locator('article').nth(3).inner_text()
  click('列表');assert page.locator('tbody tr').count()==5
  click('工作站管理')
  with page.expect_download() as dl: click('导出')

@@ -227,7 +227,7 @@ impl App {
     fn sync(&self) {
         let rows:Vec<_>=self.cfg.hosts.iter().map(|h|{
  let s=self.data.get(&h.ip);
- json!({"state":s.map(|x|x.state(h.max)).unwrap_or(if self.paused{"已暂停"}else{"查询中"}),"sample":s,"busy":self.busy.contains(&h.ip)})
+ json!({"state":s.map(|x|x.state(h)).unwrap_or(if self.paused{"已暂停"}else{"查询中"}),"sample":s,"busy":self.busy.contains(&h.ip)})
  }).collect();
         send(
             json!({"version":env!("CARGO_PKG_VERSION"),"cfg":self.cfg,"rows":rows,"user":self.user,"paused":self.paused,"tray":self.tray,"next":now()+self.next.saturating_duration_since(Instant::now()).as_secs()+1}),
@@ -343,7 +343,7 @@ impl App {
                     .ok_or("工作站不在清单")?;
                 if v["confirmed"] != true
                     && self.data.get(&h.ip).is_none_or(|s| {
-                        !matches!(s.state(h.max), "空闲" | "可用")
+                        !matches!(s.state(h), "空闲" | "可用")
                             || now().saturating_sub(s.at) > self.cfg.seconds as u64 + 9
                     })
                 {
@@ -418,7 +418,7 @@ unsafe fn run() -> Result<(), String> {
     let h = CreateWindowExW(
         0,
         class.as_ptr(),
-        w("SimDesk  ·  仿真工作站助手  ·  Beta 4").as_ptr(),
+        w("SimDesk  ·  仿真工作站助手  ·  Beta 5").as_ptr(),
         WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN,
         CW_USEDEFAULT,
         CW_USEDEFAULT,
@@ -432,7 +432,7 @@ unsafe fn run() -> Result<(), String> {
     if h.is_null() {
         return Err(err());
     }
-    let _ = fs::write(dir().join("startup.log"), "SimDesk beta 4\n");
+    let _ = fs::write(dir().join("startup.log"), "SimDesk beta 5\n");
     log_stage("window created");
     ShowWindow(h, SW_SHOW);
     let mut context = WebContext::new(Some(dir().join("WebView-b2")));
@@ -605,9 +605,9 @@ unsafe fn run() -> Result<(), String> {
             let old = app
                 .data
                 .get(&station.ip)
-                .map(|x| x.state(station.max))
+                .map(|x| x.state(&station))
                 .unwrap_or("");
-            if app.cfg.notify(&station, old, s.state(station.max)) {
+            if app.cfg.notify(&station, old, s.state(&station)) {
                 let t = format!("{} 已释放登录名额", station.name);
                 tray(h, NIM_MODIFY, &t);
                 send(json!({"msg":t}));
