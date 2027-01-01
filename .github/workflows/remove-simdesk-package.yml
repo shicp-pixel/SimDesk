@@ -1,0 +1,27 @@
+name: Remove obsolete SimDesk Maven package
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/remove-simdesk-package.yml']
+permissions:
+  packages: write
+  contents: read
+jobs:
+  remove:
+    if: github.repository == 'shicp-pixel/SimDesk' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify identity and remove only the Beta 5 Maven package
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          api=users/shicp-pixel/packages/maven/io.github.shicp-pixel.simdesk-win64
+          gh api "$api" > pkg.json
+          jq '{id,name,version_count,package_type,repo:.repository.full_name}' pkg.json
+          jq -e '.id == 3507365 and .name=="io.github.shicp-pixel.simdesk-win64" and .package_type=="maven" and .version_count==1' pkg.json
+          gh api "$api/versions" | jq -e 'length==1 and .[0].name=="1.0.0-beta.5"'
+          gh api --method DELETE "$api" --silent
+          echo "Package deleted"
+          gh api users/shicp-pixel/packages?package_type=maven --paginate --slurp | jq -e 'flatten | all(.id != 3507365)'
+          gh api repos/shicp-pixel/SimDesk/releases --jq '.[].tag_name'
