@@ -11,27 +11,13 @@ jobs:
     if: github.ref == 'refs/heads/main' && github.repository == 'shicp-pixel/SimDesk'
     runs-on: windows-latest
     timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - ref: '74ae086deb56a4f20be142f000e5cdefdc2e2a4c'
-            notes: '历史补发。首个测试版，部分环境有启动白屏问题，建议使用新版。'
-          - ref: '9984133ef98012d3cd434595b537642222a299fd'
-            notes: '历史补发。改进 WebView2 加载，增加启动诊断。'
-          - ref: 'a1ecb0d49b444a93f6f052823128d417e5fea152'
-            notes: '历史补发。增加 GitHub 主页及手动检查更新。'
-          - ref: '3ea8d005f427cf3c4b05052831e0c4094ed38d3f'
-            notes: '历史补发。紧凑卡片、拖动排序和更新检查诊断。'
-          - ref: ${{ github.sha }}
-            notes: 'Windows x64 自动构建。更新前请右击系统托盘中的 SimDesk 并退出。'
     concurrency:
-      group: simdesk-${{ matrix.ref }}
+      group: simdesk-windows-release
       cancel-in-progress: false
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ matrix.ref }}
+          ref: ${{ github.sha }}
           persist-credentials: false
       - name: Check version and existing release
         id: plan
@@ -62,15 +48,29 @@ jobs:
         if: steps.plan.outputs.skip != 'yes'
         env:
           GH_TOKEN: ${{ github.token }}
-          NOTES: ${{ matrix.notes }}
-          TARGET_SHA: ${{ matrix.ref }}
+          NOTES: Windows x64 自动构建。更新前请右击系统托盘中的 SimDesk 并退出。
+          TARGET_SHA: ${{ github.sha }}
         shell: pwsh
         run: |
           $v = $env:VERSION
           $zip = "SimDesk-$v-win64.zip"
-          $flags = @()
-          if ($v -match '-beta') { $flags += '--prerelease' }
-          $notes = $env:NOTES
-          if ($v -eq '1.0.0-beta.5') { $notes = "默认仅按在线人数判断空闲，支持逐台计入断开会话。$notes" }
-          gh release create "v$v" $zip "$zip.sha256" --target $env:TARGET_SHA --title "SimDesk v$v" --notes $notes @flags
+          gh release create "v$v" $zip "$zip.sha256" --target $env:TARGET_SHA --title "SimDesk v$v" --notes $env:NOTES --latest
           if ($LASTEXITCODE) { throw "Release failed" }
+      - name: Mark current release as Latest without replacing its assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          $api = "repos/$env:GITHUB_REPOSITORY/releases"
+          $tag = "v$env:VERSION"
+          $item = gh api "$api/tags/$tag" | ConvertFrom-Json
+          if ($LASTEXITCODE -or !$item.id -or $item.draft) { throw "Published release not found" }
+          $zip = "SimDesk-$env:VERSION-win64.zip"
+          if ($item.assets.name -notcontains $zip -or $item.assets.name -notcontains "$zip.sha256") { throw "Missing release assets" }
+          $head = gh api "repos/$env:GITHUB_REPOSITORY/commits/main" --jq '.sha'
+          if ($head -ne $env:GITHUB_SHA) { throw "Refusing to promote a stale workflow run" }
+          gh api --method PATCH "$api/$($item.id)" -F prerelease=false -f make_latest=true --silent
+          if ($LASTEXITCODE) { throw "Promotion failed" }
+          $latest = gh api "$api/latest" --jq '.tag_name'
+          if ($latest -ne $tag) { throw "Expected $tag but found $latest" }
+          Write-Host "Latest release verified: $latest"
