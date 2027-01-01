@@ -7,8 +7,16 @@ with sync_playwright() as p:
  errors=[]
  page.on("pageerror",lambda error:errors.append(str(error)))
  page.add_init_script("""window.msgs=[];window.ipc={postMessage(raw){let m=JSON.parse(raw);msgs.push(m);if(m.cfg){sample.cfg=m.cfg;receive(sample)}}}""")
- page.goto((Path(__file__).resolve().parents[1]/'src/ui.html').as_uri())
- assert page.evaluate("msgs[0].op")=="ready",errors
+ html=(Path(__file__).resolve().parents[1]/'src/ui.html').read_text()
+ url="https://simdesk.localhost/index.html"
+ page.route(url,lambda route:route.fulfill(content_type="text/html; charset=utf-8",body=html))
+ page.goto(url)
+ page.wait_for_timeout(1050);assert page.evaluate("msgs.filter(x=>x.op==='ready').length>=2")
+ page.evaluate("receive({cfg:{hosts:[],watch:[],layout:'card',theme:'system',seconds:10},rows:[],user:'',tray:true,next:1800000000})")
+ page.wait_for_timeout(200);assert page.evaluate("msgs.some(x=>x.op==='painted')")
+ assert page.locator('button.add').is_visible(), errors
+ page.evaluate("msgs=[]")
+
  hosts=[dict(ip=f'192.168.1.{i+1}',name=n,port=3389,max=2,note='') for i,n in enumerate(['结构仿真 01','结构仿真 02','热仿真 01','热仿真 02','疲劳仿真 01'])]
  rows=[dict(state=s,sample=dict(error='网络不可达' if i==4 else '',at=1800000000,users=[dict(name=f'user{j}',state=4 if i==3 and j else 0,start=1799999000000) for j in range([0,1,2,2,0][i])])) for i,s in enumerate(['空闲','可用','已满','待确认','离线'])]
  page.evaluate('s=>{window.sample=s;receive(s)}',dict(cfg=dict(hosts=hosts,watch=[],layout="card",theme="light",seconds=10,once=True),rows=rows,user="tester",tray=True,next=1800000000))

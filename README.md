@@ -39,3 +39,9 @@ cargo build --locked --release
 产物位于 target/release/SimDesk.exe。另支持 Linux 下安装 MinGW-w64 和 Rust x86_64-pc-windows-gnu target 后运行 bash package.sh，生成 dist/SimDesk.exe。界面测试使用 Python Playwright 和 Chromium，运行 python tests/ui.py。可通过环境变量 CHROMIUM 指定浏览器路径。
 
 当前为未签名试用版。发布给全员前，分别在专业工作站版和 Server 上验证无用户、单用户、满员、断开、重连、权限不足、休眠恢复和通知。建议与目标机任务管理器“用户”页交叉核对。仅使用测试账号及空闲机器，避免影响已有仿真。
+
+## Beta 2 白屏排查
+
+更新前先右击系统托盘里的 SimDesk，选择“退出”。直接点窗口右上角的关闭按钮可能只是隐藏旧版。解压新包后启动，确认标题栏出现 Beta 2。保留原设置和凭据。
+
+此版将内嵌页面改为应用内固定地址，改用自动填充窗口的 WebView，关闭 GPU 加速并单独存放 WebView2 缓存。前端等待后端应答时会重发就绪信号。启动后约 6 秒仍未收到绘制信号会重试，约 15 秒仍未收到会弹出原生诊断提示。可在资源管理器打开 %LOCALAPPDATA%\SimDesk\startup.log 查看最近一次启动阶段。日志不记录账号、密码、IP 或会话内容。

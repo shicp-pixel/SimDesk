@@ -354,6 +354,17 @@ impl App {
         Ok(())
     }
 }
+const PAGE: &str = "https://simdesk.localhost/index.html";
+fn log_stage(stage: &str) {
+    use std::io::Write;
+    if let Ok(mut f) = fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(dir().join("startup.log"))
+    {
+        let _ = writeln!(f, "{} {}", now(), stage);
+    }
+}
 fn main() {
     let args: Vec<_> = std::env::args().collect();
     if args.len() == 4 && args[1] == "--session" {
@@ -405,7 +416,7 @@ unsafe fn run() -> Result<(), String> {
     let h = CreateWindowExW(
         0,
         class.as_ptr(),
-        w("SimDesk  ·  仿真工作站助手").as_ptr(),
+        w("SimDesk  ·  仿真工作站助手  ·  Beta 2").as_ptr(),
         WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN,
         CW_USEDEFAULT,
         CW_USEDEFAULT,
@@ -419,22 +430,60 @@ unsafe fn run() -> Result<(), String> {
     if h.is_null() {
         return Err(err());
     }
-    let mut context = WebContext::new(Some(dir().join("WebView")));
+    let _ = fs::write(dir().join("startup.log"), "SimDesk beta 2\n");
+    log_stage("window created");
+    ShowWindow(h, SW_SHOW);
+    let mut context = WebContext::new(Some(dir().join("WebView-b2")));
     let (tx, rx) = mpsc::channel();
     let parent = Parent(h);
     let web = WebViewBuilder::with_web_context(&mut context)
-        .with_html(include_str!("ui.html"))
+        .with_https_scheme(true)
+        .with_custom_protocol("simdesk".into(), |_, r| {
+            let builder = wry::http::Response::builder().header("Cache-Control", "no-store");
+            if r.uri().path() == "/index.html" {
+                log_stage("embedded document requested");
+                builder
+                    .header("Content-Type", "text/html; charset=utf-8")
+                    .body(std::borrow::Cow::Borrowed(
+                        include_bytes!("ui.html").as_slice(),
+                    ))
+                    .unwrap()
+            } else {
+                builder
+                    .status(404)
+                    .body(std::borrow::Cow::Borrowed(&[][..]))
+                    .unwrap()
+            }
+        })
+        .with_url("simdesk://localhost/index.html")
+        .with_additional_browser_args("--disable-gpu")
+        .with_on_page_load_handler(|ev, _| {
+            log_stage(match ev {
+                wry::PageLoadEvent::Started => "navigation started",
+                _ => "navigation finished",
+            })
+        })
         .with_devtools(false)
         .with_browser_accelerator_keys(false)
         .with_default_context_menus(false)
-        .with_navigation_handler(|s| s == "about:blank")
+        .with_navigation_handler(|s| {
+            let ok = s == PAGE;
+            if !ok {
+                log_stage("unexpected navigation blocked")
+            }
+            ok
+        })
         .with_new_window_req_handler(|_| false)
         .with_ipc_handler(move |r| {
+            if r.uri().to_string() != PAGE {
+                log_stage("unexpected IPC origin");
+                return;
+            }
             if let Ok(v) = serde_json::from_str::<Value>(r.body()) {
                 let _ = tx.send(v);
             }
         })
-        .build_as_child(&parent)
+        .build(&parent)
         .map_err(|e| format!("WebView2 初始化失败，请检查 Edge WebView2 Runtime。{e}"))?;
     WEB.with(|s| *s.borrow_mut() = Some(web));
     resize(h);
@@ -455,6 +504,11 @@ unsafe fn run() -> Result<(), String> {
         tray: ok,
         paused: false,
     };
+    log_stage("webview initialized");
+    let started = Instant::now();
+    let mut painted = false;
+    let mut retry = false;
+    let mut warned = false;
     let restart = RegisterWindowMessageW(w("TaskbarCreated").as_ptr());
     SetTimer(h, 1, 150, None);
     let mut msg = zeroed();
@@ -470,10 +524,49 @@ unsafe fn run() -> Result<(), String> {
         TranslateMessage(&msg);
         DispatchMessageW(&msg);
         for cmd in rx.try_iter() {
+            match cmd["op"].as_str() {
+                Some("ready") => log_stage("frontend ready"),
+                Some("painted") => {
+                    if !painted {
+                        log_stage("dashboard rendered");
+                        painted = true;
+                    }
+                    continue;
+                }
+                Some("ui_error") => {
+                    log_stage(&format!(
+                        "UI script error line {}",
+                        cmd["line"].as_u64().unwrap_or(0)
+                    ));
+                    continue;
+                }
+                _ => {}
+            }
             if let Err(e) = app.handle(cmd) {
                 send(json!({"msg":e}));
                 app.sync()
             }
+        }
+        if !painted && !retry && started.elapsed().as_secs() >= 6 {
+            retry = true;
+            log_stage("retry navigation");
+            resize(h);
+            WEB.with(|s| {
+                if let Some(web) = s.borrow().as_ref() {
+                    let _ = web.load_url(PAGE);
+                }
+            });
+        }
+        if !painted && !warned && started.elapsed().as_secs() >= 15 {
+            warned = true;
+            log_stage("render timeout");
+            MessageBoxW(
+                h,
+                w("界面加载超时。请将 %LOCALAPPDATA%\\SimDesk\\startup.log 发给开发人员。")
+                    .as_ptr(),
+                w("SimDesk · 启动诊断").as_ptr(),
+                MB_ICONERROR,
+            );
         }
         if Instant::now() >= app.next {
             app.refresh(None)
