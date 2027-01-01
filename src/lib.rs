@@ -220,3 +220,40 @@ fn release_checks() {
         .unwrap()
         .contains("已是最新"));
 }
+
+pub fn update_error(
+    code: u32,
+    remaining: Option<u64>,
+    retry: Option<u64>,
+    reset: Option<u64>,
+    now: u64,
+) -> String {
+    let cause = if remaining == Some(0) {
+        "GitHub API 请求额度已用完"
+    } else if code == 429 || retry.is_some() {
+        "请求受到限流"
+    } else {
+        "访问被拒，未确认是否限流"
+    };
+    let delay = retry.or_else(|| {
+        if remaining == Some(0) {
+            reset.and_then(|t| t.checked_sub(now))
+        } else {
+            None
+        }
+    });
+    match delay {
+        Some(seconds) => format!(
+            "HTTP {code} · {cause}，约 {} 分钟后重试",
+            seconds.div_ceil(60).max(1)
+        ),
+        None => format!("HTTP {code} · {cause}"),
+    }
+}
+#[test]
+fn update_errors() {
+    assert!(update_error(403, None, None, None, 0).contains("访问被拒"));
+    assert!(update_error(403, Some(0), None, Some(500), 370).contains("3 分钟"));
+    assert!(update_error(429, None, Some(80), None, 0).contains("2 分钟"));
+    assert!(update_error(403, Some(3), None, Some(500), 370).contains("未确认"));
+}

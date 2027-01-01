@@ -17,7 +17,25 @@ fn check_handle(p: *mut c_void) -> Result<Http, String> {
         Ok(Http(p))
     }
 }
-fn get(path: &str, accept: &str) -> Result<Vec<u8>, String> {
+fn numeric_header(req: &Http, name: &str) -> Option<u64> {
+    let mut raw = [0u16; 64];
+    let mut size = size_of_val(&raw) as u32;
+    if unsafe {
+        WinHttpQueryHeaders(
+            req.0,
+            WINHTTP_QUERY_CUSTOM,
+            w(name).as_ptr(),
+            raw.as_mut_ptr().cast(),
+            &mut size,
+            null_mut(),
+        )
+    } == 0
+    {
+        return None;
+    }
+    session::str16(&raw).trim().parse().ok()
+}
+fn get(host: &str, path: &str, accept: &str) -> Result<Vec<u8>, String> {
     unsafe {
         let session = check_handle(WinHttpOpen(
             w("SimDesk-Update").as_ptr(),
@@ -29,12 +47,7 @@ fn get(path: &str, accept: &str) -> Result<Vec<u8>, String> {
         if WinHttpSetTimeouts(session.0, 5000, 5000, 6000, 8000) == 0 {
             return Err(err());
         }
-        let conn = check_handle(WinHttpConnect(
-            session.0,
-            w("api.github.com").as_ptr(),
-            443,
-            0,
-        ))?;
+        let conn = check_handle(WinHttpConnect(session.0, w(host).as_ptr(), 443, 0))?;
         let req = check_handle(WinHttpOpenRequest(
             conn.0,
             w("GET").as_ptr(),
@@ -73,7 +86,15 @@ fn get(path: &str, accept: &str) -> Result<Vec<u8>, String> {
         match code {
             200 => {}
             404 => return Err("仓库未公开、无访问权限或地址不可用（404）。".into()),
-            403 | 429 => return Err("GitHub 限制访问或请求过于频繁，请稍后重试。".into()),
+            403 | 429 => {
+                return Err(update_error(
+                    code,
+                    numeric_header(&req, "X-RateLimit-Remaining"),
+                    numeric_header(&req, "Retry-After"),
+                    numeric_header(&req, "X-RateLimit-Reset"),
+                    now(),
+                ))
+            }
             _ => return Err(format!("GitHub HTTP {code}")),
         }
         let mut bytes = Vec::new();
@@ -95,15 +116,19 @@ fn get(path: &str, accept: &str) -> Result<Vec<u8>, String> {
     }
 }
 pub fn run() -> Result<String, String> {
-    let body = get(
+    let release = get(
+        "api.github.com",
         "/repos/shicp-pixel/SimDesk/releases?per_page=100",
         "application/vnd.github+json",
-    )?;
-    let mut status = release_status(&body)?;
-    if let Ok(toml) = get(
-        "/repos/shicp-pixel/SimDesk/contents/Cargo.toml?ref=main",
-        "application/vnd.github.raw+json",
-    ) {
+    )
+    .and_then(|b| release_status(&b));
+    let mut status = release.unwrap_or_else(|e| format!("未能核实发行版（{e}）。"));
+    let source = get(
+        "raw.githubusercontent.com",
+        "/shicp-pixel/SimDesk/main/Cargo.toml",
+        "text/plain",
+    );
+    if let Ok(toml) = source {
         let raw = String::from_utf8_lossy(&toml);
         if let Some(v) = raw.lines().find_map(|l| {
             let (k, x) = l.split_once('=')?;
@@ -112,9 +137,17 @@ pub fn run() -> Result<String, String> {
             }
             semver::Version::parse(x.trim().trim_matches('"')).ok()
         }) {
-            status.push_str(&format!(" main 源码版本为 v{v}。"))
+            let local = semver::Version::parse(env!("CARGO_PKG_VERSION")).unwrap();
+            let label = match v.cmp_precedence(&local) {
+                std::cmp::Ordering::Greater => "有更新的源码",
+                std::cmp::Ordering::Equal => "与本机版本一致",
+                _ => "低于本机版本",
+            };
+            status.push_str(&format!(" main 源码 v{v}，{label}。"));
+            return Ok(status);
         }
     }
+    status.push_str(" 暂时无法读取源码版本。");
     Ok(status)
 }
 pub fn open(target: &str) -> Result<(), String> {

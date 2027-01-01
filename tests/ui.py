@@ -21,6 +21,33 @@ with sync_playwright() as p:
  rows=[dict(state=s,sample=dict(error='网络不可达' if i==4 else '',at=1800000000,users=[dict(name=f'user{j}',state=4 if i==3 and j else 0,start=1799999000000) for j in range([0,1,2,2,0][i])])) for i,s in enumerate(['空闲','可用','已满','待确认','离线'])]
  page.evaluate('s=>{window.sample=s;receive(s)}',dict(cfg=dict(hosts=hosts,watch=[],layout="card",theme="light",seconds=10,once=True),rows=rows,user="tester",tray=True,next=1800000000))
  page.set_default_timeout(2500)
+ page.set_viewport_size({'width':1060,'height':628})
+ page.evaluate("""() => {
+ sample.rows[3].sample.users.push({name:'longusername',state:4,start:1799999000000})
+ receive(sample)
+ }""")
+ print('Layout',page.evaluate("[document.documentElement.scrollWidth,document.documentElement.scrollHeight,document.querySelector('article').offsetHeight]"))
+ assert page.evaluate("document.documentElement.scrollHeight<=innerHeight && document.documentElement.scrollWidth<=innerWidth")
+ def drag(a,b,cancel=False):
+  bars=page.locator('.grid .dragbar')
+  x,y=[bars.nth(j).bounding_box() for j in (a,b)]
+  page.mouse.move(x['x']+55,x['y']+16)
+  page.mouse.down()
+  page.mouse.move(y['x']+55,y['y']+16,steps=6)
+  page.evaluate('receive(sample)')
+  if cancel:page.keyboard.press('Escape')
+  page.mouse.up()
+ def order():return page.evaluate("sample.cfg.hosts.map(h=>h.ip.split('.').pop()).join('')")
+ drag(0,3,True);assert order()=='12345'
+ drag(0,3);assert order()=='23415',order()
+ drag(3,0);assert order()=='12345'
+ page.fill('#search','user1')
+ drag(0,1);assert order()=='12435'
+ drag(1,0);assert order()=='12345'
+ page.fill('#search','')
+ page.set_viewport_size({'width':760,'height':620})
+ assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+ page.set_viewport_size({'width':1320,'height':850})
  def click(text):page.get_by_text(text,exact=True).first.click()
  assert page.locator('article').count()==5,errors
  page.locator('article').nth(2).get_by_text('远程连接').click()

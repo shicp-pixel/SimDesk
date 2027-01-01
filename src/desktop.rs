@@ -299,7 +299,8 @@ impl App {
                     }
                 }
                 save(&c)?;
-                let changed = c.hosts != self.cfg.hosts;
+                let changed = c.hosts.len() != self.cfg.hosts.len()
+                    || c.hosts.iter().any(|h| !self.cfg.hosts.contains(h));
                 self.cfg = c;
                 FLAGS.set((self.tray && self.cfg.minimize, self.tray && self.cfg.hide));
                 if changed {
@@ -417,12 +418,12 @@ unsafe fn run() -> Result<(), String> {
     let h = CreateWindowExW(
         0,
         class.as_ptr(),
-        w("SimDesk  ·  仿真工作站助手  ·  Beta 3").as_ptr(),
+        w("SimDesk  ·  仿真工作站助手  ·  Beta 4").as_ptr(),
         WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN,
         CW_USEDEFAULT,
         CW_USEDEFAULT,
-        (1330 * scale / 96).min(GetSystemMetrics(SM_CXSCREEN) - 30),
-        (850 * scale / 96).min(GetSystemMetrics(SM_CYSCREEN) - 65),
+        (1090 * scale / 96).min(GetSystemMetrics(SM_CXSCREEN) - 30),
+        (680 * scale / 96).min(GetSystemMetrics(SM_CYSCREEN) - 65),
         null_mut(),
         null_mut(),
         wc.hInstance,
@@ -431,7 +432,7 @@ unsafe fn run() -> Result<(), String> {
     if h.is_null() {
         return Err(err());
     }
-    let _ = fs::write(dir().join("startup.log"), "SimDesk beta 3\n");
+    let _ = fs::write(dir().join("startup.log"), "SimDesk beta 4\n");
     log_stage("window created");
     ShowWindow(h, SW_SHOW);
     let mut context = WebContext::new(Some(dir().join("WebView-b2")));
