@@ -4,6 +4,42 @@
 
 界面使用内嵌 HTML/CSS/JS 和 WebView2，Rust 负责 WTS 查询、状态判断、凭据、配置、托盘及启动远程桌面。无中心服务器，不需要在工作站安装 SimDesk 服务。
 
+## 界面预览
+
+连接前，先看哪台工作站还有名额。卡片显示在线人数、登录账号、登录时间和会话时长，已断开的会话也会单独标注。
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/dark.png">
+  <img alt="SimDesk 工作站概览，五台工作站中两台空闲、两台可用、一台已满" src="docs/screenshots/overview.png" width="100%">
+</picture>
+
+*SimDesk v1.0.0-beta.5 模拟截图，工作站、地址和账号均为示例。标题栏、字体和图标与 Windows 实机显示可能略有差异。*
+
+<details>
+<summary>列表视图 · 对比多台工作站的登录情况</summary>
+
+![工作站列表](docs/screenshots/list.png)
+
+</details>
+
+<details>
+<summary>工作站管理 · 导入、导出和调整顺序</summary>
+
+![工作站管理](docs/screenshots/management.png)
+
+每台工作站可以单独设置最大登录人数，并选择是否将已断开的会话计入占用。
+
+![编辑工作站](docs/screenshots/edit.png)
+
+</details>
+
+<details>
+<summary>空闲提醒 · 选择关注的工作站和提醒方式</summary>
+
+![空闲提醒](docs/screenshots/alerts.png)
+
+</details>
+
 ## 首次使用
 
 1. 在运行 Windows 10/11 x64 的办公电脑上，将 SimDesk.exe 放在固定的本地目录，双击启动。需要 Microsoft Edge WebView2 Runtime。无需以管理员身份运行客户端。
